@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bioluminescent Deep Tower — Abyss Defense</title>
+  <link rel="icon" type="image/png" href="assets/ui/icon_biomass.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Exo+2:wght@500;600;700;800;900&family=Orbitron:wght@500;600;700;800;900&family=Rajdhani:wght@500;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="float-layer"></div>
+
+    <!-- ================= PLAY HUD (matches design mockup) ================= -->
+    <div id="hud" class="hidden">
+      <div id="topbar">
+        <div class="tb-title">
+          <div class="wordmark">NOVA2234</div>
+          <div class="title-meta">
+            <div class="mode">ABYSS DEFENSE</div>
+            <div class="ver">v1.0.4 · WebGL</div>
+          </div>
+        </div>
+
+        <div class="tb-cell depth-cell">
+          <div class="lab">DEPTH PROGRESS</div>
+          <div class="val depth-val">
+            <b id="hud-depth">3,480 m</b> <span class="dim">/ 5,000 m</span>
+          </div>
+        </div>
+
+        <div class="tb-cell bars-cell">
+          <div class="bar-line">
+            <span class="lab">HULL INTEGRITY</span>
+            <div class="track hull"><i id="bar-hull"></i></div>
+            <span class="num" id="hud-hull">880/1000</span>
+          </div>
+          <div class="bar-line">
+            <span class="lab">ENERGY SHIELD</span>
+            <div class="track shield"><i id="bar-shield"></i></div>
+            <span class="num" id="hud-shield">370/500</span>
+          </div>
+        </div>
+
+        <div class="tb-cell bio-cell">
+          <div class="lab">BIOMASS (ENERGY)</div>
+          <div class="bio-row">
+            <img class="hex-ico" src="assets/ui/icon_biomass.png" alt="" />
+            <b id="hud-bio">2,840</b>
+            <span class="gain" id="hud-bio-rate">(+65/s)</span>
+          </div>
+        </div>
+
+        <div class="tb-cell score-cell">
+          <div class="lab">TOTAL SCORE</div>
+          <div class="score-row">
+            <b id="hud-score">184,290</b>
+            <span class="combo" id="hud-combo">[ x3.5 COMBO ]</span>
+          </div>
+        </div>
+
+        <div class="tb-cell wave-cell">
+          <div class="lab">ABYSS WAVE</div>
+          <div class="wave-row">
+            <b id="hud-wave">WAVE 14</b>
+            <span class="dim" id="hud-wave-max">/ 20 [SURVIVAL]</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Night / day cycle panel -->
+      <div id="night-panel">
+        <div class="cycle-wrap">
+          <div class="cycle-pie" id="cycle-pie">
+            <i class="needle" id="cycle-needle"></i>
+          </div>
+          <div class="cycle-lab">CYCLE</div>
+        </div>
+        <div class="night-body">
+          <div class="night-title" id="phase-title">NIGHT PHASE: BLOOD ABYSS</div>
+          <div class="night-time">TIME LEFT: <b id="hud-phase-t">01:38</b></div>
+          <ul class="mods" id="phase-mods">
+            <li class="warn">△ SWARM FRENZIED (+50% SPD)</li>
+            <li class="ok">▲ TOWER CRIT OVERCHARGE (+30%)</li>
+            <li class="ok">⬡ BIOMASS HARVEST x2.0</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Leviathan nameplate (world-anchored via JS, fallback HUD) -->
+      <div id="boss-plate" class="hidden">
+        <div class="boss-name">PHANTASM LEVIATHAN</div>
+        <div class="boss-hp-lab">HP: <span id="boss-hp-txt">5,800 / 10,000</span></div>
+        <div class="boss-track"><i id="bar-boss"></i></div>
+      </div>
+
+      <!-- Bottom-left sonar -->
+      <div id="sonar-panel">
+        <div class="sonar-title">SONAR TELEMETRY</div>
+        <div class="sonar-row">
+          <canvas id="radar" width="148" height="148"></canvas>
+          <div class="sonar-stats">
+            <div>CLIMB SPEED: <b id="hud-climb">2.1 m/s</b></div>
+            <div>TRENCH TENSION: <b id="hud-tension">94%</b></div>
+            <div>PRESSURE: <b id="hud-pressure">48.2 MPa</b></div>
+            <div>WATER TEMP: <b id="hud-temp">2.4 °C</b></div>
+            <div>RADAR: <b id="hud-contacts">8 CONTACTS</b></div>
+            <div class="scan" id="hud-scan">[ACTIVE SCANNING]</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom arsenal -->
+      <div id="arsenal">
+        <div class="ars-head">
+          <span>DEFENSE TOWERS &amp; ARSENAL</span>
+          <span class="ars-hint">[1-5] BUILD / [Q, E] SKILLS</span>
+        </div>
+        <div class="ars-row">
+          <button type="button" class="tower-card cyan selected" data-id="1" id="card-1">
+            <div class="tc-top"><span class="key">1</span><span class="cost">150 <i></i></span></div>
+            <div class="tc-name">PRISM SPIRE</div>
+            <div class="tc-sub">Focused Laser</div>
+            <div class="tc-ready" id="ready-1">READY</div>
+          </button>
+          <button type="button" class="tower-card mag" data-id="2" id="card-2">
+            <div class="tc-top"><span class="key">2</span><span class="cost">240 <i></i></span></div>
+            <div class="tc-name">BIO-COIL</div>
+            <div class="tc-sub">Chain Lightning</div>
+            <div class="tc-ready mag" id="ready-2">READY</div>
+          </button>
+          <button type="button" class="tower-card org" data-id="3" id="card-3">
+            <div class="tc-top"><span class="key">3</span><span class="cost">380 <i></i></span></div>
+            <div class="tc-name">MAGMA PYLON</div>
+            <div class="tc-sub">Heavy Torpedo</div>
+            <div class="tc-ready org" id="ready-3">READY</div>
+          </button>
+          <button type="button" class="tower-card blu" data-id="4" id="card-4">
+            <div class="tc-top"><span class="key">4</span><span class="cost">450 <i></i></span></div>
+            <div class="tc-name">CRYO-EMITTER</div>
+            <div class="tc-sub">Stasis Field</div>
+            <div class="tc-ready blu" id="ready-4">READY</div>
+          </button>
+          <button type="button" class="tower-card gold" data-id="5" id="card-5">
+            <div class="tc-top"><span class="key">5</span><span class="cost">1,000 <i></i></span></div>
+            <div class="tc-name">ABYSSAL NOVA</div>
+            <div class="tc-sub">SUPERWEAPON</div>
+            <div class="tc-ready gold" id="ready-5">READY</div>
+          </button>
+          <button type="button" class="skill-card" id="card-space">
+            <div class="sk-key">[SPACE]</div>
+            <div class="tc-name">ANCHOR BOOST</div>
+            <div class="tc-ready" id="ready-space">READY</div>
+          </button>
+          <button type="button" class="skill-card" id="card-q">
+            <div class="sk-key">[Q]</div>
+            <div class="tc-name">SONAR FLARE</div>
+            <div class="tc-ready cd" id="ready-q">12s CD</div>
+          </button>
+          <button type="button" class="skill-card" id="card-e">
+            <div class="sk-key">[E]</div>
+            <div class="tc-name">REPAIR SWARM</div>
+            <div class="tc-ready" id="ready-e">READY</div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MENU -->
+    <div id="menu">
+      <div class="menu-card">
+        <div class="menu-topbar">
+          <div class="wordmark big">NOVA2234</div>
+          <div class="mode">ABYSS DEFENSE</div>
+          <div class="ver">v1.0.4 · WebGL · THREE.JS</div>
+        </div>
+        <div class="menu-art">
+          <img id="menu-levi" src="assets/sprites/leviathan_head.png" alt="" />
+          <img id="menu-star" src="assets/sprites/enemy_star_cyan.png" alt="" />
+        </div>
+        <p class="menu-blurb">
+          Bioluminescent deep-sea climber. Plant neon spires on the trench columns and
+          hold the line against the Phantasm Leviathan. <b>Day / night cycle</b> rewrites
+          enemy rules — Blood Abyss nights frenzy the swarm and overcharge your crits.
+        </p>
+        <button id="btn-play" type="button">BEGIN DESCENT</button>
+        <div class="menu-controls">
+          <div><kbd>1–5</kbd> select tower · <kbd>LMB</kbd> place on a hex pad</div>
+          <div><kbd>SPACE</kbd> Anchor Boost · <kbd>Q</kbd> Sonar Flare · <kbd>E</kbd> Repair Swarm</div>
+          <div><kbd>P</kbd> pause · <kbd>M</kbd> mute · mouse pans the isometric camera</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="results" class="hidden">
+      <div class="menu-card slim">
+        <div class="wordmark" id="res-head">TRENCH HOLDS</div>
+        <div class="mode" id="res-sub">ABYSS DEFENSE COMPLETE</div>
+        <div class="res-grid">
+          <div>SCORE <b id="res-score">0</b></div>
+          <div>COMBO <b id="res-combo">x1.0</b></div>
+          <div>WAVES <b id="res-waves">0/20</b></div>
+          <div>KILLS <b id="res-kills">0</b></div>
+          <div>DEPTH <b id="res-depth">0 m</b></div>
+          <div>BIOMASS <b id="res-bio">0</b></div>
+        </div>
+        <button id="btn-again" type="button">RELAUNCH CLIMB</button>
+      </div>
+    </div>
+
+    <div id="pause" class="hidden">
+      <div class="menu-card slim">
+        <div class="wordmark">PAUSED</div>
+        <div class="mode">PRESS P TO RESUME</div>
+        <button id="btn-resume" type="button">RESUME</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
